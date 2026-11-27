@@ -2,6 +2,8 @@
 
 A document retrieval project exploring how page layout changes the answers to financial questions. The benchmark compares keyword-ranked text with answers computed from fiscal-year columns, segment labels, and chart geometry. Both methods run in the browser. Open the fictional Northline annual report or select a digital PDF from your computer. Select a source button below an answer to see its cited PDF region.
 
+[Open the public research demo](https://rag-platform-joshuajacob2707-7544.vercel.app/)
+
 ## Run
 
 Use Node.js 24 and run `npm ci`, then `npm run dev`. Run `npm test` for the sample PDF regression suite and `npm run build` for the production bundle. Serve the resulting dist directory with any static web host.

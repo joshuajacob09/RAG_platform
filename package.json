@@ -1,0 +1,19 @@
+{
+  "name": "folio-lens",
+  "version": "1.0.0",
+  "description": "Browser-local financial PDF analysis with layout-grounded evidence",
+  "scripts": {
+    "test": "node --test",
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "vite": "^8.4.0"
+  },
+  "private": true
+}

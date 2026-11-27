@@ -1,0 +1,23 @@
+# Folio Lens
+
+An on-device financial PDF question-answering workspace. Open the fictional Northline annual report or select a digital PDF from your computer. Select a source button below an answer to see its cited PDF region.
+
+## Run
+
+Use Node.js 24 and run `npm ci`, then `npm run dev`. Run `npm test` for the sample PDF regression suite and `npm run build` for the production bundle. Serve the resulting dist directory with any static web host.
+
+## How answering works
+
+PDF.js renders pages and extracts positioned text. Folio Lens groups nearby baselines into rows, aligns percentage cells to fiscal-year headers, and computes operating margin differences in percentage points. For label-based questions it retrieves matching passages. For supported horizontal bar charts it can inspect a page raster, compare solid colored bars with a common origin, and link their pixel regions to the nearby text labels. Evidence uses page coordinates so the overlay scales with zoom.
+
+The included Evaluation view runs both the layout-aware implementation and a keyword-ranked text-line baseline against the same illustrative document. It reports answer and page matches, individual outputs, and query time. These seven curated cases are regression examples, not evidence of general accuracy on financial reports.
+
+## Scope and privacy
+
+All report processing happens in the browser. Uploaded files are session-only. The application needs no hosted database, language model, or API key. Static hosting bandwidth still counts toward the provider's quotas.
+
+Use digital PDFs with selectable text. The app supports horizontal text, year-aligned percentage tables, labeled revenue-share charts, simple solid horizontal bars on chart pages, and passage search. It does not perform OCR, understand arbitrary diagrams, or estimate undisclosed numeric values. Unsupported questions may return a matching passage or insufficient evidence. Upload limits are 24 MB and 120 pages.
+
+## Sample report
+
+All Northline names and figures are illustrative. The four-page PDF is bundled in public; regenerate it with Python and ReportLab using `python scripts/sample.py`. Manrope is distributed under the SIL Open Font License in public/OFL.txt.

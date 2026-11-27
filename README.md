@@ -23,3 +23,5 @@ Use digital PDFs with selectable text. The app supports horizontal text, year-al
 ## Sample report
 
 All Northline names and figures are illustrative. The four-page PDF is bundled in public; regenerate it with Python and ReportLab using `python scripts/sample.py`. Manrope is distributed under the SIL Open Font License in public/OFL.txt.
+
+Use **Add PDFs** to select multiple files or append files later in the same session. Questions search all uploaded documents. Each citation opens its file and highlights the passage on its page. General answers quote relevant text; **Summarize open PDFs** extracts representative passages from each file. Selectable text is required for retrieval.

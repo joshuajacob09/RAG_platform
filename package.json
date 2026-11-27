@@ -1,5 +1,5 @@
 {
-  "name": "folio-lens",
+  "name": "rag-platform",
   "version": "1.0.0",
   "description": "Browser-local financial PDF analysis with layout-grounded evidence",
   "scripts": {

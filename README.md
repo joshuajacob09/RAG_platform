@@ -1,6 +1,6 @@
-# Folio Lens
+# RAG Platform
 
-An on-device financial PDF question-answering workspace. Open the fictional Northline annual report or select a digital PDF from your computer. Select a source button below an answer to see its cited PDF region.
+A document retrieval project exploring how page layout changes the answers to financial questions. The benchmark compares keyword-ranked text with answers computed from fiscal-year columns, segment labels, and chart geometry. Both methods run in the browser. Open the fictional Northline annual report or select a digital PDF from your computer. Select a source button below an answer to see its cited PDF region.
 
 ## Run
 
@@ -8,7 +8,7 @@ Use Node.js 24 and run `npm ci`, then `npm run dev`. Run `npm test` for the samp
 
 ## How answering works
 
-PDF.js renders pages and extracts positioned text. Folio Lens groups nearby baselines into rows, aligns percentage cells to fiscal-year headers, and computes operating margin differences in percentage points. For label-based questions it retrieves matching passages. For supported horizontal bar charts it can inspect a page raster, compare solid colored bars with a common origin, and link their pixel regions to the nearby text labels. Evidence uses page coordinates so the overlay scales with zoom.
+PDF.js renders pages and extracts positioned text. RAG Platform groups nearby baselines into rows, aligns percentage cells to fiscal-year headers, and computes operating margin differences in percentage points. For label-based questions it retrieves matching passages. For supported horizontal bar charts it can inspect a page raster, compare solid colored bars with a common origin, and link their pixel regions to the nearby text labels. Evidence uses page coordinates so the overlay scales with zoom.
 
 The included Evaluation view runs both the layout-aware implementation and a keyword-ranked text-line baseline against the same illustrative document. It reports answer and page matches, individual outputs, and query time. These seven curated cases are regression examples, not evidence of general accuracy on financial reports.
 

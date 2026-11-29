@@ -67,7 +67,7 @@ function select(entry,evidence=null){
  if(selected!==entry)zoom=1;
  selected=entry;doc=entry.pdf;pages=entry.pages;page=evidence?.page||1;active=evidence;
  $('picker').value=String(entry.id);$('docname').textContent=entry.name;
- $('docmeta').textContent=(entry.sample?'Sample financial report':'Uploaded PDF')+' · '+doc.numPages+' pages';
+ $('docmeta').textContent='Uploaded PDF'+' · '+doc.numPages+' pages';
 }
 async function showAnswer(q){
  const version=++answerVersion,el=$('answer');el.replaceChildren(make('p','Searching the open PDFs…'));
@@ -96,35 +96,33 @@ async function showAnswer(q){
 }
 function ask(q){$('query').value=q;showAnswer(q)}
 let nextId=0;
-async function openPDFs(files=[]){
- if(indexing)return;indexing=true;answerVersion++;
+async function openPDFs(files){
+ if(indexing||!files.length)return;indexing=true;answerVersion++;
  const errors=[],added=[];let position=0;
  $('upload').disabled=$('submit').disabled=true;
  try{
-  for(const file of files.length?files:[null]){
+  for(const file of files){
    let task;
    try{
-    $('notice').textContent='Reading '+(file?file.name+' ('+(++position)+' of '+files.length+')':'sample PDF')+'…';
-    if(file&&file.size>24*1024*1024)throw Error('exceeds 24 MB');
-    const source=file?{data:new Uint8Array(await file.arrayBuffer())}:{url:sampleURL};
-    task=getDocument({...pdfOptions,...source});
+    $('notice').textContent='Reading '+file.name+' ('+(++position)+' of '+files.length+')'+'…';
+    if(file.size>24*1024*1024)throw Error('exceeds 24 MB');
+    task=getDocument({...pdfOptions,data:new Uint8Array(await file.arrayBuffer())});
     const pdf=await task.promise;if(pdf.numPages>120)throw Error('exceeds 120 pages');
-    if(file&&[...library,...added].some(d=>!d.sample&&d.name===file.name&&d.pdf.fingerprints[0]===pdf.fingerprints[0])){
+    if([...library,...added].some(d=>d.name===file.name&&d.pdf.fingerprints[0]===pdf.fingerprints[0])){
      errors.push(file.name+' is already open.');await task.destroy();task=null;continue;
     }
-    const name=file?.name||'Northline Group';
+    const name=file.name;
     const pages=await indexPDF(pdf,canvasFor,(n,total)=>{$('notice').textContent='Indexing '+name+' · page '+n+' of '+total});
     const id=++nextId;await requestSearch('add',{doc:{id,name,pages}});
-    added.push({id,name,pdf,pages,sample:!file});task=null;
-    if(!pages.some(p=>p.rows.length))errors.push((file?.name||'Sample')+' has no selectable text.');
-   }catch(e){errors.push((file?.name||'Sample')+': '+e.message);if(task)await task.destroy()}
+    added.push({id,name,pdf,pages});task=null;
+    if(!pages.some(p=>p.rows.length))errors.push(file.name+' has no selectable text.');
+   }catch(e){errors.push(file.name+': '+e.message);if(task)await task.destroy()}
   }
   if(added.length){
-   if(files.length&&library[0]?.sample){renderId++;renderTask?.cancel();painted=null;const sample=library.shift();await requestSearch('remove',{docId:sample.id});await sample.pdf.loadingTask.destroy()}
    library.push(...added);$('picker').replaceChildren(...library.map(d=>new Option(d.name,String(d.id))));
    select(added[0]);$('suggestions').replaceChildren();$('query').value='';
-   if(!files.length){samplePages=pages;for(const i of [0,2,4,3]){const [label,q]=questions[i],b=make('button',label);b.onclick=()=>ask(q);$('suggestions').append(b)}ask(questions[0][1])}
-   else{const b=make('button','Summarize open PDFs');b.onclick=()=>ask('Summarize the open PDFs');$('suggestions').append(b);$('answer').replaceChildren(make('p','Ask a question across '+library.length+' open PDF'+(library.length===1?'':'s')+'.'));await render()}
+   $('empty').hidden=true;$('desk').hidden=!$('eval').hidden;
+   const b=make('button','Summarize open PDFs');b.onclick=()=>ask('Summarize the open PDFs');$('suggestions').append(b);$('answer').replaceChildren(make('p','Ask a question across '+library.length+' open PDF'+(library.length===1?'':'s')+'.'));await render()
   }
  }finally{indexing=false;$('notice').textContent=errors.join(' ');$('upload').disabled=false;$('submit').disabled=!doc}
 }
@@ -133,7 +131,7 @@ $('form').onsubmit=e=>{e.preventDefault();if(doc&&!indexing&&$('query').value.tr
 $('upload').onclick=()=>$('file').click();$('file').onchange=()=>{const files=Array.from($('file').files);$('file').value='';if(files.length){tab(false);openPDFs(files)}};
 $('prev').onclick=()=>{if(page>1){page--;render()}};$('next').onclick=()=>{if(page<doc.numPages){page++;render()}};for(const [id,delta] of [['plus',.25],['minus',-.25]])$(id).onclick=()=>{zoom=Math.min(2,Math.max(.75,zoom+delta));render()};
 let timer;window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!$('desk').hidden)render()},120)});
-function tab(evalMode){$('desk').hidden=evalMode;$('eval').hidden=!evalMode;$('workspace').setAttribute('aria-pressed',!evalMode);$('evaluation').setAttribute('aria-pressed',evalMode);$('heading').textContent=evalMode?'Method comparison':'Explore a PDF';$('subtitle').textContent=evalMode?'Inspect the answer, source, and timing for each benchmark question.':'Find passages in PDFs with selectable text. For supported financial reports, compare figures and trace answers to their source.';if(!evalMode)requestAnimationFrame(()=>render())}
+function tab(evalMode){$('desk').hidden=evalMode||!doc;$('empty').hidden=evalMode||!!doc;$('eval').hidden=!evalMode;$('workspace').setAttribute('aria-pressed',!evalMode);$('evaluation').setAttribute('aria-pressed',evalMode);$('heading').textContent=evalMode?'Method comparison':'Explore a PDF';$('subtitle').textContent=evalMode?'Inspect the answer, source, and timing for each benchmark question.':'Find passages in PDFs with selectable text. For supported financial reports, compare figures and trace answers to their source.';if(!evalMode)requestAnimationFrame(()=>render())}
 $('workspace').onclick=()=>tab(false);$('evaluation').onclick=()=>tab(true);
 $('run').onclick=async()=>{
  const b=$('run');b.disabled=true;
@@ -151,4 +149,3 @@ $('run').onclick=async()=>{
  }catch(e){$('metrics').textContent=e.message}finally{b.disabled=false}
 };
 $('query').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit()}});
-openPDFs();

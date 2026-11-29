@@ -8,3 +8,17 @@ test('parse real sample bytes, calculate with evidence, and compare retrieval me
  const baseline=questions.filter(([,q,s,p])=>passes(analyze(pages,q,true),s,p));console.log('Baseline passed',baseline.length,'of',questions.length);
  }finally{await pdf.loadingTask.destroy()}
 });
+
+test('workspace retrieval answers the financial fixtures and attributes a repeated quote to a valid page',async()=>{
+ const {answerLibrary}=await import('./library.js');
+ const task=getDocument({data:new Uint8Array(await readFile('public/northline.pdf')),useSystemFonts:true});
+ try{
+  const pages=await indexPDF(await task.promise,createCanvas);
+  const doc={name:'Northline',pages};
+  for(const [,q,expected,source] of questions){
+   const result=answerLibrary([doc],q)[0];
+   assert(result?passes(result,expected,source):source===0,q);
+  }
+  assert.equal(answerLibrary([doc],'Which segment had the lowest operating margin in FY2025?')[0].title,'Consumer Products');
+ }finally{await task.destroy()}
+});

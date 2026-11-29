@@ -20,8 +20,11 @@ export function analyze(pages,question,plain=false){
  const q=question.trim(),rows=pages.flatMap(p=>p.rows.map((row,i)=>({p,row,i})));
  const no={title:'Insufficient evidence',body:'No supported answer was found in the indexed text. Try a segment name, a printed label, or a phrase from the report.',evidence:[],kind:'Abstained'};
  if(!q||!rows.length)return no;
- const ranked=rows.map(v=>({...v,score:overlap(q,v.row.text)})).filter(v=>v.score).sort((a,b)=>b.score-a.score||a.p.n-b.p.n);
- const quotes=()=>{const first=ranked[0];if(!first||first.score<2)return no;return {kind:plain?'Text baseline':'Passage match',title:plain?'Closest text passage':'Relevant source passage',body:first.row.text,evidence:[{label:'Source passage',...hit(first.p,first.row.cells)}]}};
+ const quotes=()=>{
+  const wanted=new Set(tokens(q));let best=null,score=1;
+  for(const item of rows){const found=new Set(tokens(item.row.text).filter(w=>wanted.has(w)));if(found.size>score){best=item;score=found.size}}
+  return best?{kind:plain?'Text baseline':'Passage match',title:plain?'Closest text passage':'Relevant source passage',body:best.row.text,evidence:[{label:'Source passage',...hit(best.p,best.row.cells)}]}:no;
+ };
  if(plain)return quotes();
  if(/longest|shortest|largest bar|smallest bar/i.test(q)){
   const possible=pages.filter(p=>p.bars?.length>1&&p.rows.some(r=>overlap(q,r.text)>=2));
@@ -31,7 +34,7 @@ export function analyze(pages,question,plain=false){
   const winner=ordered[0];
   return {kind:'Visual comparison',title:winner.label.text,body:'The horizontal bars share a starting point. Their relative lengths support this comparison; the chart does not establish an exact amount.',evidence:[{label:'Compare bar lengths',...hit(p,ordered.flatMap(b=>[b.label,b.bar]))}]};
  }
- if(/margin/i.test(q)){
+ if(/margin/i.test(q)&&!/(gross|net|profit margin|ebitda)/i.test(q)){
   const groups=[];
   for(const p of pages){let headers=null,block=[];
    for(const row of p.rows){const years=row.cells.filter(c=>/^(?:FY\s*)?(?:19|20)\d\d$/i.test(c.text));
@@ -48,17 +51,20 @@ export function analyze(pages,question,plain=false){
   const {p,headers,block}=candidates[0],years=headers.map(h=>+h.text.match(/\d{4}/)[0]),asked=(q.match(/(?:19|20)\d{2}/g)||[]).map(Number);
   if(asked.some(y=>!years.includes(y)))return no;
   const sorted=[...new Set(asked.length?asked:years)].sort(),latest=years.indexOf(sorted.at(-1)),prior=years.indexOf(sorted.at(-2));
-  const change=/increase|improv|change|growth|gain|difference/i.test(q),highest=/largest|highest|greatest|most|biggest/i.test(q);
+  const change=/increase|improv|change|growth|gain|difference|decreas|declin|fell|drop/i.test(q),highest=/largest|highest|greatest|most|biggest|lowest|smallest|least/i.test(q);
   if(change&&(prior<0||sorted.length!==2))return no;
   const named=block.filter(r=>matches(q,r.name));if(!highest&&named.length!==1)return no;
   const score=r=>value(r.cols[latest])-(change?value(r.cols[prior]):0);
-  const rankedRows=[...(named.length?named:block)].sort((a,b)=>score(b)-score(a));const best=rankedRows[0];
+  const descending=!/lowest|smallest|least/i.test(q);
+  const losses=/decreas|declin|fell|drop/i.test(q);
+  const rankedRows=[...(named.length?named:block)].sort((a,b)=>(descending!==losses?1:-1)*(score(b)-score(a)));const best=rankedRows[0];
+  if(change&&losses&&score(best)>=0)return no;
   if(highest&&rankedRows.length>1&&score(best)===score(rankedRows[1]))return no;
   const refs=(change?[prior,latest]:[latest]).map(i=>({label:headers[i].text+' · '+best.cols[i].text,...hit(p,[...best.labels,headers[i],best.cols[i]])}));
   return {kind:'Table calculation',title:best.name,body:change?'Operating margin moved from '+best.cols[prior].text+' to '+best.cols[latest].text+', a change of '+score(best).toFixed(1)+' percentage points.':'Operating margin was '+best.cols[latest].text+' in '+headers[latest].text+'.',evidence:refs};
  }
  if(/share|mix/i.test(q)&&/revenue/i.test(q)){
-  for(const {p,row} of rows){const ns=row.cells.filter(c=>numeric(c.text));const labels=row.cells.filter(c=>!numeric(c.text));if(ns.length===1&&matches(q,labels.map(c=>c.text).join(' '))&&p.rows.some(r=>/revenue share/i.test(r.text)))return {kind:'Chart label',title:ns[0].text+' of revenue',body:row.text+'. This value is printed alongside the chart.',evidence:[{label:'Printed chart label',...hit(p,row.cells)}]}}return no;
+  for(const {p,row} of rows){const ns=row.cells.filter(c=>numeric(c.text));const labels=row.cells.filter(c=>!numeric(c.text));if(ns.length===1&&matches(q,labels.map(c=>c.text).join(' '))&&p.rows.some(r=>/revenue share/i.test(r.text))&&(q.match(/(?:19|20)\d{2}/g)||[]).every(y=>p.rows.some(r=>/revenue share/i.test(r.text)&&r.text.includes(y))))return {kind:'Chart label',title:ns[0].text+' of revenue',body:row.text+'. This value is printed alongside the chart.',evidence:[{label:'Printed chart label',...hit(p,row.cells)}]}}return no;
  }
  if(/how many|how much|percentage|\bprice\b|\btotal\b/i.test(q))return no;
  return quotes();

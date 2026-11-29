@@ -12,7 +12,7 @@ Use Node.js 24 and run `npm ci`, then `npm run dev`. Run `npm test` for the samp
 
 PDF.js renders pages and extracts positioned text. RAG Platform groups nearby baselines into rows, aligns percentage cells to fiscal-year headers, and computes operating margin differences in percentage points. For label-based questions it retrieves matching passages. For supported horizontal bar charts it can inspect a page raster, compare solid colored bars with a common origin, and link their pixel regions to the nearby text labels. Evidence uses page coordinates so the overlay scales with zoom.
 
-The included Evaluation view runs both the layout-aware implementation and a keyword-ranked text-line baseline against the same illustrative document. It reports answer and page matches, individual outputs, and query time. These seven curated cases are regression examples, not evidence of general accuracy on financial reports.
+The included Evaluation view runs the workspace’s actual answer engine and a keyword-ranked text-line baseline against the same illustrative document. It reports answer and page matches, individual outputs, and query time. These seven curated cases are regression examples, not evidence of general accuracy on financial reports.
 
 ## Scope and privacy
 
@@ -25,3 +25,5 @@ Use digital PDFs with selectable text. The app supports horizontal text, year-al
 All Northline names and figures are illustrative. The four-page PDF is bundled in public; regenerate it with Python and ReportLab using `python scripts/sample.py`. Manrope is distributed under the SIL Open Font License in public/OFL.txt.
 
 Use **Add PDFs** to select multiple files or append files later in the same session. Questions search all uploaded documents. Each citation opens its file and highlights the passage on its page. General answers quote relevant text; **Summarize open PDFs** extracts representative passages from each file. Selectable text is required for retrieval.
+
+Search indexing and question matching use a dedicated browser worker. Each document is indexed once per session. General questions return cited excerpts; section headings can retrieve the passage beneath them. Named-row and year lookups use table geometry. Press Enter to ask, or Shift+Enter for a new line. Duplicate uploads are identified by PDF fingerprint and filename.

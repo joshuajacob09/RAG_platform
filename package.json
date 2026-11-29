@@ -5,7 +5,9 @@
   "scripts": {
     "test": "node --test",
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "prebuild": "node pdf-assets.mjs",
+    "predev": "node pdf-assets.mjs"
   },
   "keywords": [],
   "author": "",

@@ -6,7 +6,7 @@ export function detectBars(image,rows){
   let start=0,longest=null,prev='';
   for(let x=0;x<=width;x++){
    const i=(y*width+x)*4,r=data[i],g=data[i+1],b=data[i+2];
-   const key=x<width&&Math.max(r,g,b)-Math.min(r,g,b)>35&&Math.min(r,g,b)<150?[r>>4,g>>4,b>>4].join(','):'';
+   const key=x<width&&Math.max(r,g,b)-Math.min(r,g,b)>35&&Math.min(r,g,b)<150?1+((r>>4)*256+(g>>4)*16+(b>>4)):0;
    if(key!==prev||x===width){if(prev&&x-start>40&&(!longest||x-start>longest.w))longest={x:start,w:x-start,color:prev};start=x;prev=key}
   }
   return longest;

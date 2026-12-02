@@ -2,6 +2,7 @@ import {getDocument,GlobalWorkerOptions} from 'pdfjs-dist';
 import workerURL from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 import {analyze} from './engine.js';
+import {research} from './agent-client.js';
 import {indexPDF,questions,passes} from './parser.js';
 GlobalWorkerOptions.workerSrc=workerURL;
 const $=id=>document.getElementById(id);
@@ -69,37 +70,77 @@ function select(entry,evidence=null){
  $('picker').value=String(entry.id);$('docname').textContent=entry.name;
  $('docmeta').textContent='Uploaded PDF'+' · '+doc.numPages+' pages';
 }
-async function showAnswer(q){
- const version=++answerVersion,el=$('answer');el.replaceChildren(make('p','Searching the open PDFs…'));
- let results;
- try{results=await requestSearch('query',{ids:library.map(d=>d.id),question:q})}
- catch(e){if(version===answerVersion)el.replaceChildren(make('p',e.message));return}
- if(version!==answerVersion)return;
- el.replaceChildren();
- for(const result of results)result.doc=library.find(d=>d.id===result.docId);
+let researchController;
+function sourceButton(doc, evidence, text, pressed=false){
+ const b=make('button',text);
+ b.setAttribute('aria-pressed',pressed);
+ b.onclick=()=>{
+  $('answer').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  select(doc,evidence);render(true);
+ };
+ return b;
+}
+function localAnswer(el,results){
  if(!results.length){
   active=null;drawHighlights();el.append(make('h3','Insufficient evidence'),make('p','No matching answer found in the open PDFs. Try a term from the text. Scanned pages need OCR before searching.'));return;
  }
  let first=null;
  for(const result of results){
+  const doc=library.find(d=>d.id===result.docId);
   const content=make('section','','reveal');content.append(make('span',result.kind,'cap'),make('h3',result.title),make('p',result.body,'bodytext'));
   const refs=make('div','','sources');
   for(const e of result.evidence){
-   const b=make('button',result.doc.name+' · '+e.label+' · p. '+e.page);
-   const isFirst=!first;b.setAttribute('aria-pressed',isFirst);if(isFirst)first={doc:result.doc,e};
-   b.onclick=()=>{el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));select(result.doc,e);render(true)};
-   refs.append(b);
+   refs.append(sourceButton(doc,e,doc.name+' · '+e.label+' · p. '+e.page,!first));
+   first??={doc,e};
   }
   content.append(refs);el.append(content);
  }
  if(first){select(first.doc,first.e);render(false)}
 }
+function agentAnswer(el,{decision,refs}){
+ if(decision.action==='abstain'){
+  active=null;drawHighlights();
+  el.append(make('h3','Insufficient evidence'),make('p','The retrieved excerpts did not support an answer to this question.'));return;
+ }
+ el.append(make('h3','Answer from your PDFs'));
+ for(const [i,claim] of decision.claims.entries()){
+  const {doc,evidence}=refs.get(claim.source),section=make('section','','claim reveal');
+  const sources=make('div','','sources');
+  sources.append(sourceButton(doc,evidence,doc.name+' · p. '+evidence.page,i===0));
+  section.append(make('p',claim.text),make('blockquote',claim.quote),sources);
+  el.append(section);
+  if(i===0){select(doc,evidence);render(false)}
+ }
+}
+async function showAnswer(q,useAI=false){
+ researchController?.abort();
+ const version=++answerVersion,el=$('answer'),controller=new AbortController();
+ researchController=controller;
+ const update=message=>{if(version===answerVersion)el.replaceChildren(make('p',message))};
+ update('Searching the open PDFs…');
+ const ids=library.map(d=>d.id),search=question=>requestSearch('query',{ids,question});
+ let results;
+ try{results=await search(q)}catch(e){update(e.message);return}
+ if(version!==answerVersion)return;
+ if(useAI){
+  try{
+   const result=await research({question:q,initial:results,docs:library,search,signal:controller.signal,status:update});
+   if(version===answerVersion){el.replaceChildren();agentAnswer(el,result)}
+   return;
+  }catch(e){
+   if(version!==answerVersion)return;
+   const reason=e.name==='TimeoutError'?'The AI request timed out.':e.message;
+   el.replaceChildren(make('p',reason+' Showing local search results.','fallback'));
+  }
+ }else el.replaceChildren();
+ localAnswer(el,results);
+}
 function ask(q){$('query').value=q;showAnswer(q)}
 let nextId=0;
 async function openPDFs(files){
- if(indexing||!files.length)return;indexing=true;answerVersion++;
+ if(indexing||!files.length)return;indexing=true;answerVersion++;researchController?.abort();
  const errors=[],added=[];let position=0;
- $('upload').disabled=$('submit').disabled=true;
+ $('upload').disabled=$('submit').disabled=$('ask-ai').disabled=true;
  try{
   for(const file of files){
    let task;
@@ -124,9 +165,10 @@ async function openPDFs(files){
    $('empty').hidden=true;$('desk').hidden=!$('eval').hidden;
    const b=make('button','Summarize open PDFs');b.onclick=()=>ask('Summarize the open PDFs');$('suggestions').append(b);$('answer').replaceChildren(make('p','Ask a question across '+library.length+' open PDF'+(library.length===1?'':'s')+'.'));await render()
   }
- }finally{indexing=false;$('notice').textContent=errors.join(' ');$('upload').disabled=false;$('submit').disabled=!doc}
+ }finally{indexing=false;$('notice').textContent=errors.join(' ');$('upload').disabled=false;$('submit').disabled=$('ask-ai').disabled=!doc}
 }
 $('picker').onchange=()=>{select(library.find(d=>d.id===Number($('picker').value)));render()};
+$('ask-ai').onclick=()=>{const q=$('query').value.trim();if(q&&doc&&!indexing)showAnswer(q,true);else $('query').focus()};
 $('form').onsubmit=e=>{e.preventDefault();if(doc&&!indexing&&$('query').value.trim())showAnswer($('query').value.trim())};
 $('upload').onclick=()=>$('file').click();$('file').onchange=()=>{const files=Array.from($('file').files);$('file').value='';if(files.length){tab(false);openPDFs(files)}};
 $('prev').onclick=()=>{if(page>1){page--;render()}};$('next').onclick=()=>{if(page<doc.numPages){page++;render()}};for(const [id,delta] of [['plus',.25],['minus',-.25]])$(id).onclick=()=>{zoom=Math.min(2,Math.max(.75,zoom+delta));render()};
